@@ -1,0 +1,34 @@
+name: shop_analytics
+version: "1.0.0"
+profile: shop_analytics
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+clean-targets: ["target", "logs"]
+
+models:
+  shop_analytics:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table
+
+seeds:
+  shop_analytics:
+    # Seeds stand in for the raw layer that Snowpipe or a connector would
+    # normally load. They land in the shared `raw` schema for every target.
+    +schema: raw
+    raw_customers:
+      +column_types:
+        signup_date: date
+    raw_orders:
+      +column_types:
+        order_date: date
+    raw_payments:
+      +column_types:
+        payment_date: date

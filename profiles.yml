@@ -1,0 +1,16 @@
+# Local profile for DuckDB. Both targets share one DuckDB file so that a CI
+# run can defer to relations built by the production run, the same way a
+# Snowflake CI schema reads from the production schema.
+shop_analytics:
+  target: prod
+  outputs:
+    prod:
+      type: duckdb
+      path: "{{ env_var('DBT_DUCKDB_PATH', 'warehouse.duckdb') }}"
+      schema: prod
+      threads: 4
+    ci:
+      type: duckdb
+      path: "{{ env_var('DBT_DUCKDB_PATH', 'warehouse.duckdb') }}"
+      schema: ci
+      threads: 4

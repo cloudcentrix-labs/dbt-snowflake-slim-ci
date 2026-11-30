@@ -1,0 +1,61 @@
+# TEMPLATE: not run by this repository, and not run against Snowflake from it.
+#
+# Slim CI for dbt Projects on Snowflake. Copy this file to .github/workflows/
+# in your own repository, replace the placeholders in `env`, and create the
+# Snowflake objects described in snowflake/setup.sql and the README.
+#
+# On every pull request it:
+#   1. deploys the branch as a "tester" dbt project object, without compiling
+#      at deploy time and with writeback off so pull requests can run side
+#      by side;
+#   2. imports the artifacts of the last successful production run as state;
+#   3. builds only state:modified+ into the CI target and defers every
+#      unchanged ref() to the production relations.
+name: dbt slim ci on snowflake
+
+on:
+  pull_request:
+
+permissions:
+  id-token: write   # GitHub OIDC token for Snowflake workload identity federation
+  contents: read
+
+concurrency:
+  group: dbt-slim-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # Placeholders. The production project must have a successful run in the
+  # last 14 days for its artifacts to be importable.
+  PRODUCTION_PROJECT: ANALYTICS.DBT.SHOP_ANALYTICS_PROD
+  TESTER_PROJECT: ANALYTICS.CI.SHOP_ANALYTICS_TESTER
+  SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+  SNOWFLAKE_ROLE: TRANSFORMER_CI
+  SNOWFLAKE_WAREHOUSE: TRANSFORM_WH
+
+jobs:
+  slim-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Snowflake CLI and sign in with GitHub OIDC
+        uses: snowflakedb/snowflake-actions@v3
+        with:
+          use-oidc: true
+
+      - name: Deploy the pull request as a tester project
+        run: |
+          snow dbt deploy --temporary-connection "$TESTER_PROJECT" \
+            --source . \
+            --no-auto-compile \
+            --no-default-writeback
+
+      - name: Build changed models, deferring the rest to production
+        run: |
+          snow dbt execute --temporary-connection \
+            --import "SYSTEM\$DBT_GET_LAST_SUCCESSFUL_RUN_TARGET('${PRODUCTION_PROJECT}') AS 'state'" \
+            "$TESTER_PROJECT" \
+            build --target ci --state ./imports/state --defer --select state:modified+

@@ -1,0 +1,60 @@
+models:
+  - name: fct_orders
+    description: One row per order with its value and payment position.
+    columns:
+      - name: order_id
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
+      - name: status
+        description: '{{ doc("order_status") }}'
+      - name: is_fully_paid
+        description: True when the payments received cover the order total.
+        data_tests:
+          - not_null
+
+  - name: dim_customers
+    description: One row per customer, with order history and lifetime value.
+    columns:
+      - name: customer_id
+        data_tests:
+          - unique
+          - not_null
+      - name: lifetime_value
+        description: Sum of payments on orders that were not returned, in rand.
+      - name: days_as_active_customer
+        description: >
+          Days between the first and most recent order. Built with dbt's
+          cross-database datediff macro, so it compiles for DuckDB and Snowflake.
+
+unit_tests:
+  - name: fct_orders_flags_partial_payment
+    description: An order paid short of its total must not be marked fully paid.
+    model: fct_orders
+    given:
+      - input: ref('stg_orders')
+        rows:
+          - {order_id: 1, customer_id: 10, order_date: "2026-01-05", status: "shipped"}
+          - {order_id: 2, customer_id: 10, order_date: "2026-01-06", status: "placed"}
+          - {order_id: 3, customer_id: 11, order_date: "2026-01-07", status: "completed"}
+      - input: ref('int_order_items_priced')
+        rows:
+          - {order_item_id: 1, order_id: 1, line_amount: 100.00}
+          - {order_item_id: 2, order_id: 1, line_amount: 50.00}
+          - {order_item_id: 3, order_id: 2, line_amount: 80.00}
+          - {order_item_id: 4, order_id: 3, line_amount: 200.00}
+      - input: ref('int_order_payments')
+        rows:
+          - {order_id: 1, payment_count: 1, payment_total: 150.00}
+          - {order_id: 3, payment_count: 1, payment_total: 120.00}
+    expect:
+      rows:
+        - {order_id: 1, order_total: 150.00, payment_total: 150.00, is_fully_paid: true}
+        - {order_id: 2, order_total: 80.00, payment_total: 0, is_fully_paid: false}
+        - {order_id: 3, order_total: 200.00, payment_total: 120.00, is_fully_paid: false}

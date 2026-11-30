@@ -1,0 +1,22 @@
+# Profile for dbt Projects on Snowflake. Snowflake reads this file in place
+# of profiles.yml when both exist; the local dbt CLI ignores it, so the
+# DuckDB profile in profiles.yml keeps working on laptops and in CI.
+#
+# Replace the role, warehouse and database names with your own.
+shop_analytics:
+  target: prod
+  outputs:
+    prod:
+      type: snowflake
+      role: TRANSFORMER
+      warehouse: TRANSFORM_WH
+      database: ANALYTICS
+      schema: PROD
+      threads: 8
+    ci:
+      type: snowflake
+      role: TRANSFORMER_CI
+      warehouse: TRANSFORM_WH
+      database: ANALYTICS
+      schema: CI
+      threads: 8

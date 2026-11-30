@@ -1,0 +1,10 @@
+sources:
+  - name: shop
+    description: Raw tables from the shop's operational database, loaded as-is.
+    schema: raw
+    tables:
+      - name: raw_customers
+      - name: raw_orders
+      - name: raw_order_items
+      - name: raw_products
+      - name: raw_payments
